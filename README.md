@@ -34,7 +34,13 @@
 │  │ Memory   │ │ Autonomous   │ │ Proactive    ││
 │  │ 記憶     │ │ Reasoning    │ │ Suggestion   ││
 │  │ 永続化   │ │ 自律思考     │ │ 先回り提案    ││
-│  └──────────┘ └──────────────┘ └──────────────┘│
+│  └─────┬────┘ └──────────────┘ └──────────────┘│
+│        │                                         │
+│  ┌─────┴───────────────────────────────────────┐│
+│  │ Limitless AI (現実世界入力)                   ││
+│  │ 会議録音・文字起こし → Memory Store 供給      ││
+│  │ ※ External 信頼レベル・L1 浄化必須           ││
+│  └─────────────────────────────────────────────┘│
 │  ┌─────────────────────────────────────────────┐│
 │  │ ★ Injection Sentinel (Memory 非依存)        ││
 │  │   独立した信頼ベースラインで動作              ││
@@ -96,7 +102,7 @@
 
 | 層 | 役割 | コンポーネント | 実行主体 |
 |----|------|---------------|---------|
-| **Cognition** | 記憶・自律思考・先回り提案 | Memory, Autonomous Reasoning, Proactive Suggestion, Injection Sentinel | Subagent |
+| **Cognition** | 記憶・自律思考・先回り提案・現実世界入力 | Memory, Autonomous Reasoning, Proactive Suggestion, Injection Sentinel, Limitless AI | Subagent |
 | **Execution** | タスクの実装・調査・分析・動画生成 | Codex-E, GLM-E, Pencil, Subagent, Remotion | 各 Agent |
 | **Evaluation** | 品質・セキュリティ・UX の検証 | Gemini, GLM-V, Codex-V | 各 Agent |
 
@@ -167,6 +173,40 @@ Claude はオーケストレーターであると同時に、**合議制の常�
 | **User Profile** | コーディングスタイル・命名規則・好みのツール・制約 | ユーザーに適応した出力 |
 | **Evaluation History** | 品質スコア推移・評価層のフィードバック履歴 | 品質トレンドの可視化 |
 | **Issue Archive** | 過去のバグ・障害・解決方法 | 同一問題の再発防止 |
+
+#### Limitless AI 連携（現実世界入力チャネル）
+
+Limitless AI が録音・文字起こしした会議・会話データを Memory Store に取り込み、プロジェクトの意思決定コンテキストを補完する。
+
+```
+Limitless AI
+    │ 会議録音・文字起こし
+    ↓
+┌─────────────────────────────────────────┐
+│       Ingestion Pipeline               │
+│                                         │
+│  1. L1 Boundary Gate（External 浄化）    │
+│     命令パターン除去・信頼レベル付与     │
+│                                         │
+│  2. 内容分類                             │
+│     ├─ 設計判断 → Decision Log           │
+│     ├─ 要件・制約 → Project Context      │
+│     ├─ ユーザー嗜好 → User Profile       │
+│     └─ 障害報告 → Issue Archive          │
+│                                         │
+│  3. L2 Write Guard（指示混入検査）       │
+│     ハッシュ記録・出典ラベル付与         │
+└─────────────────────────────────────────┘
+    ↓
+Memory Store（出典: Limitless / 信頼: External）
+```
+
+| 取り込み対象 | 保存先 | 例 |
+|-------------|--------|-----|
+| **設計議論** | Decision Log | 「会議でREST→GraphQL移行を決定」 |
+| **要件定義** | Project Context | 「クライアントがi18n対応を要求」 |
+| **ユーザー発言** | User Profile | 「本人が "型安全を重視" と発言」 |
+| **障害報告** | Issue Archive | 「本番で認証エラーが発生と報告」 |
 
 #### Autonomous Reasoning (自律思考)
 
@@ -285,6 +325,7 @@ Claude がユーザーに結果と全投票根拠を報告
 | 調査・探索 | Subagent | 並列高速処理 |
 | 動画生成 | Remotion | React ベース動画生成 |
 | 認知層タスク | Subagent | Memory 管理・自律思考・提案生成 |
+| 現実世界コンテキスト | Limitless AI | 会議録音・文字起こし → Memory 供給 |
 
 ### Remotion Integration (動画連携パイプライン)
 
@@ -355,6 +396,7 @@ Remotion は実行層の他ツールと連携し、動画生成のパイプラ�
 | 独立タスク検出 | 並列実行 |
 | Excalidraw 図解完成時 | Remotion 動画生成候補として検知 |
 | Remotion レンダリング完了 | Gemini 視覚品質評価 |
+| Limitless 新規文字起こし受信 | Ingestion Pipeline → Memory Store 取り込み |
 
 #### Phase 3: Commit（コミット時・順序実行）
 
@@ -442,6 +484,7 @@ FUGUE 自身のオーケストレーション機構を多層防御に転用す�
 │  ├─ Playwright: 悪意あるWebコンテンツ                     │
 │  ├─ MCP Tools: APIレスポンスに埋め込まれた指示            │
 │  ├─ Dependency: パッケージ description への命令埋め込み    │
+│  ├─ Limitless: 会議音声に埋め込まれた指示・誘導発言       │
 │  └─ Code: コメント・文字列リテラルへの指示混入             │
 │                                                          │
 │  内部伝播                                                 │
@@ -504,6 +547,7 @@ Agent B の入力（データとして受領）
 | Playwright → 他Agent | **Untrusted** | 全出力をデータタグで隔離。命令パターンを除去 |
 | MCP Tools → 他Agent | **Untrusted** | APIレスポンスをJSONスキーマで検証後、値のみ抽出 |
 | Codex/GLM → 他Agent | **Internal** | 構造化ラッピング。メタデータ付与 |
+| Limitless → Memory Store | **External** | 文字起こしテキストの命令パターン除去。発言内容をデータとして構造化 |
 | 外部コード → Codebase Watch | **Untrusted** | コメント・文字列を分離抽出。コードのみ分析対象 |
 
 #### L2: Memory Integrity (記憶の完全性保護)
